@@ -687,7 +687,11 @@
       });
     }
     var me = getNick();
-    if (me && people.indexOf(me) === -1) people.unshift(me);
+    if (me) {
+      var at = people.indexOf(me);
+      if (at > 0) people.splice(at, 1);
+      if (at !== 0) people.unshift(me);
+    }
 
     onlinePeople = people;
 
