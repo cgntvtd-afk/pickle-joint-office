@@ -832,6 +832,8 @@
         btn.classList.add("active");
         btn.setAttribute("aria-selected", "true");
         $("panel-" + btn.dataset.tab).classList.add("active");
+        // 숨겨진 동안에는 폭을 몰라 타일 수가 어긋날 수 있어, 보일 때 다시 계산
+        if (btn.dataset.tab === "presence") renderPresence();
       });
     });
 
