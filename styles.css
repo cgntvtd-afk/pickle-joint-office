@@ -107,9 +107,7 @@ body > *, main { position: relative; z-index: 1; }
   position: sticky;
   top: 0;
   z-index: 40;
-  background: linear-gradient(180deg, rgba(13, 16, 22, .97), rgba(9, 11, 15, .94));
-  backdrop-filter: saturate(150%) blur(12px);
-  -webkit-backdrop-filter: saturate(150%) blur(12px);
+  background: linear-gradient(180deg, #0d1017, #090b0f);
   border-bottom: 1px solid #202736;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .03), 0 14px 30px rgba(0, 0, 0, .45);
 }
@@ -1075,7 +1073,7 @@ textarea::placeholder, .field::placeholder { color: #5d687c; }
 .opt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .opt-label { font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: #d5e2f2; letter-spacing: .02em; }
 .opt-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.opt-tally { font-family: var(--mono); font-size: 10px; letter-spacing: .04em; color: #6f7b90; white-space: nowrap; }
+.opt-tally { font-family: var(--mono); font-size: 10.5px; letter-spacing: .02em; color: #8d99ad; white-space: nowrap; }
 .opt-actions { display: inline-flex; gap: 5px; }
 
 .vote-btn {
@@ -1340,11 +1338,11 @@ textarea::placeholder, .field::placeholder { color: #5d687c; }
   .brand-mark { width: 32px; height: 32px; flex-basis: 32px; border-radius: 7px; }
   .brand-text h1 { font-size: 12px; letter-spacing: .08em; gap: 5px; }
   .brand-text p { font-size: 11px; }
-  .nick-chip { max-width: 168px; padding: 4px 8px 4px 4px; }
+  .nick-chip { max-width: 150px; padding: 4px 8px 4px 4px; }
   .nick-chip .avatar { width: 25px; height: 25px; flex-basis: 25px; font-size: 11px; }
-  #nickName { max-width: 96px; font-size: 12px; }
+  #nickName { max-width: 88px; font-size: 12px; }
   .chip-edit { display: none; }
-  .mcr-status { order: 3; flex: 1 1 100%; justify-content: space-between; margin-left: 0; }
+  .mcr-status { order: 3; flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; margin-left: 0; }
   .mcr-lamps { gap: 6px; }
   .lamp, .live-pill { font-size: 9px; padding: 6px 8px; letter-spacing: .1em; }
   .sevenseg { font-size: 19px; padding: 6px 9px 5px; }
