@@ -402,7 +402,7 @@
     var nick = getNick();
     if (!nick) { askNick(); return; }
     var title = $("agendaTitle").value.trim();
-    if (!title) { $("agendaTitle").focus(); return; }
+    if (!title) { toast("안건 제목을 입력해 주세요.", true); $("agendaTitle").focus(); return; }
     var note = $("agendaNote").value.trim();
     var opts = collectOptions();
     if (!opts.length) { toast("후보 날짜를 하나 이상 넣어 주세요.", true); return; }
