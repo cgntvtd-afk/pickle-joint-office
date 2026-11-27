@@ -219,21 +219,62 @@
     var wrap = $("optionInputs");
     if (wrap.children.length >= 6) { toast("후보는 6개까지 추가할 수 있습니다."); return; }
     var input = document.createElement("input");
-    input.type = "datetime-local";
+    input.type = "text";
     input.className = "field";
+    input.autocomplete = "off";
+    input.placeholder = "예: 2026-12-03 19:00";
+    input.setAttribute("aria-label", "후보 날짜와 시간");
     input.value = value || "";
     wrap.appendChild(input);
   }
 
+  // "2026-12-03 19:00", "2026.12.3 19:00", "12/3 19:00", "12월 3일 19시" 등을 허용
+  function parseOption(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return null;
+    s = s
+      .replace(/년|월/g, "-")
+      .replace(/일/g, " ")
+      .replace(/시/g, ":")
+      .replace(/분/g, "")
+      .replace(/오후|오전/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    var y = null, mo = null, d = null, hh = 19, mi = 0, m;
+    m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:\s+(\d{1,2})(?::(\d{1,2}))?)?/);
+    if (m) {
+      y = +m[1]; mo = +m[2]; d = +m[3];
+      if (m[4]) hh = +m[4];
+      if (m[5]) mi = +m[5];
+    } else {
+      m = s.match(/^(\d{1,2})[-./](\d{1,2})(?:\s+(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (!m) return null;
+      y = new Date().getFullYear(); mo = +m[1]; d = +m[2];
+      if (m[3]) hh = +m[3];
+      if (m[4]) mi = +m[4];
+    }
+    if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && hh >= 0 && hh <= 23 && mi >= 0 && mi <= 59)) return null;
+    var dt = new Date(y, mo - 1, d, hh, mi);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return dt;
+  }
+
   function collectOptions() {
     var out = [];
+    var bad = [];
     Array.prototype.forEach.call($("optionInputs").children, function (input) {
-      var v = input.value;
+      var v = String(input.value || "").trim();
       if (!v) return;
-      var d = new Date(v);
-      if (isNaN(d.getTime())) return;
+      var d = parseOption(v);
+      if (!d) { bad.push(v); input.style.borderColor = "#e6a8a0"; return; }
+      input.style.borderColor = "";
       out.push(formatOption(d));
     });
+    if (bad.length) {
+      toast("날짜를 읽지 못했습니다: " + bad[0] + " (예: 2026-12-03 19:00)", true);
+      return [];
+    }
     // de-duplicate
     return out.filter(function (v, i) { return out.indexOf(v) === i; });
   }
