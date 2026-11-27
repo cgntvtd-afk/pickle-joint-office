@@ -22,6 +22,7 @@
   var msgChannel = null;
   var agendaChannel = null;
   var reloadTimer = null;
+  var resizeTimer = null;
 
   var KIND_CODE = { "공지": "PGM", "메모": "CUE", "메시지": "MON" };
   var WEEK_KO = { Sun: "일", Mon: "월", Tue: "화", Wed: "수", Thu: "목", Fri: "금", Sat: "토" };
@@ -637,19 +638,31 @@
     return tile;
   }
 
+  function gridColumns(grid) {
+    if (!grid.clientWidth) return 4;
+    var cols = window.getComputedStyle(grid).gridTemplateColumns;
+    if (!cols || cols === "none") return 1;
+    var n = cols.split(/\s+/).filter(function (t) { return /px$/.test(t); }).length;
+    return Math.max(1, n);
+  }
+
   function renderTileGrid(grid, people, me, max) {
     if (!grid) return;
+    var cols = gridColumns(grid);
+    var shown = people.slice(0, max);
+    var target = Math.max(cols, Math.ceil(Math.max(shown.length, 1) / cols) * cols);
+    if (target > max) target = Math.max(shown.length, max);
+
     grid.innerHTML = "";
 
-    if (!people.length) {
-      var slots = grid.id === "multiviewerGrid" ? 4 : 4;
-      for (var s = 0; s < slots; s++) grid.appendChild(buildOffTile(s));
-      return;
-    }
-
-    people.slice(0, max).forEach(function (name, i) {
+    shown.forEach(function (name, i) {
       grid.appendChild(buildTile(name, i, name === me));
     });
+
+    // 빈 채널은 컬러바 NO SIGNAL 타일로 채워 모니터월 형태를 유지
+    for (var i = shown.length; i < target; i++) {
+      grid.appendChild(buildOffTile(i));
+    }
 
     if (people.length > max) {
       var more = document.createElement("div");
@@ -849,6 +862,12 @@
 
     tickClock();
     setInterval(tickClock, 1000);
+
+    // 모니터월 타일 수를 폭에 맞춰 다시 계산
+    window.addEventListener("resize", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { renderPresence(); }, 180);
+    });
 
     // first visit: ask for a name
     if (!getNick()) askNick();
