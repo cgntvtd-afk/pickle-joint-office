@@ -1,4 +1,4 @@
-/* 합동 비서실 · MCR 부조정실 — app logic (Supabase Realtime) */
+/* 합동 비서실 · SCR 부조정실 — app logic (Supabase Realtime) */
 (function () {
   "use strict";
 
@@ -807,7 +807,7 @@
   /* ---------------- master clock ---------------- */
   function tickClock() {
     var p = kstParts(new Date());
-    var clock = $("mcrClock");
+    var clock = $("scrClock");
     if (clock) clock.textContent = p.hh + ":" + p.mi + ":" + p.ss;
     var date = $("clockDate");
     if (date) date.textContent = p.mo + "." + p.dd + " (" + p.wd + ")";
