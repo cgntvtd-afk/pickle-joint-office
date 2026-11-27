@@ -232,12 +232,14 @@
   function parseOption(raw) {
     var s = String(raw || "").trim();
     if (!s) return null;
+    var pm = /오후/.test(s), am = /오전/.test(s);
     s = s
       .replace(/년|월/g, "-")
       .replace(/일/g, " ")
       .replace(/시/g, ":")
       .replace(/분/g, "")
       .replace(/오후|오전/g, "")
+      .replace(/([-./])\s+/g, "$1")
       .replace(/\s+/g, " ")
       .trim();
 
@@ -255,6 +257,12 @@
       if (m[4]) mi = +m[4];
     }
     if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && hh >= 0 && hh <= 23 && mi >= 0 && mi <= 59)) return null;
+    if (hh > 0 && hh < 12) {
+      if (pm) hh += 12;
+      else if (am) { /* 그대로 */ }
+    } else if (hh === 12 && am) {
+      hh = 0;
+    }
     var dt = new Date(y, mo - 1, d, hh, mi);
     if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
     return dt;
