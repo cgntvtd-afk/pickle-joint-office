@@ -1,4 +1,4 @@
-/* 합동 비서실 — app logic (Supabase Realtime) */
+/* 합동 비서실 · MCR 부조정실 — app logic (Supabase Realtime) */
 (function () {
   "use strict";
 
@@ -17,10 +17,14 @@
   var kind = "메모";
   var messages = [];
   var agendas = [];
+  var onlinePeople = [];
   var presenceChannel = null;
   var msgChannel = null;
   var agendaChannel = null;
   var reloadTimer = null;
+
+  var KIND_CODE = { "공지": "PGM", "메모": "CUE", "메시지": "MON" };
+  var WEEK_KO = { Sun: "일", Mon: "월", Tue: "화", Wed: "수", Thu: "목", Fri: "금", Sat: "토" };
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s); };
@@ -49,6 +53,35 @@
     return (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + hm;
   }
 
+  /* KST 기준 시각 (부조정실 시계·운행표는 모두 KST) */
+  var kstFormatter = null;
+  function kstParts(d) {
+    if (!kstFormatter) {
+      kstFormatter = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Seoul",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hour12: false, weekday: "short"
+      });
+    }
+    var o = {};
+    kstFormatter.formatToParts(d).forEach(function (p) { o[p.type] = p.value; });
+    return {
+      yyyy: o.year, mo: o.month, dd: o.day,
+      hh: o.hour === "24" ? "00" : o.hour,
+      mi: o.minute, ss: o.second,
+      wd: WEEK_KO[o.weekday] || ""
+    };
+  }
+
+  function fmtClockParts(iso) {
+    if (!iso) return null;
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    var p = kstParts(d);
+    return { hm: p.hh + ":" + p.mi, ss: p.ss, full: p.hh + ":" + p.mi + ":" + p.ss };
+  }
+
   var toastTimer = null;
   function toast(msg, isErr) {
     var el = $("toast");
@@ -65,6 +98,20 @@
     $("liveText").textContent = text;
   }
 
+  function setNum(id, v) {
+    var el = $(id);
+    if (el) el.textContent = String(v);
+  }
+
+  /* 요약 지표 (멀티뷰어 상단 상태 모니터) */
+  function updateStats() {
+    var notice = messages.filter(function (m) { return m.kind === "공지"; }).length;
+    setNum("statNotice", notice);
+    setNum("statAgenda", agendas.length);
+    setNum("statOnline", onlinePeople.length);
+    setNum("statLog", messages.length);
+  }
+
   /* ---------------- nickname ---------------- */
   function getNick() {
     try { return localStorage.getItem(NICK_KEY) || ""; } catch (e) { return ""; }
@@ -73,6 +120,7 @@
     try { localStorage.setItem(NICK_KEY, v); } catch (e) {}
     renderNick();
     if (presenceChannel) { presenceChannel.untrack(); presenceChannel.track({ name: v }); }
+    renderPresence();
   }
   function renderNick() {
     var n = getNick();
@@ -111,55 +159,84 @@
       e.className = "empty";
       e.innerHTML = "<b>아직 기록이 없습니다.</b>첫 메모를 남겨 보세요.";
       list.appendChild(e);
+      updateStats();
       return;
     }
 
+    var nick = getNick();
+
     rows.forEach(function (m) {
-      var card = document.createElement("article");
-      card.className = "card msg";
-      card.dataset.kind = m.kind;
+      var row = document.createElement("article");
+      row.className = "cue-row";
+      row.dataset.kind = m.kind;
+      row.title = fmtTime(m.created_at);
 
-      var av = document.createElement("div");
-      av.className = "avatar";
-      av.textContent = initials(m.author);
+      /* TIME */
+      var time = document.createElement("div");
+      time.className = "cue-time";
+      var p = fmtClockParts(m.created_at);
+      var hm = document.createElement("span");
+      hm.className = "t-hm";
+      hm.textContent = p ? p.hm : "--:--";
+      var ss = document.createElement("span");
+      ss.className = "t-ss";
+      ss.textContent = p ? ":" + p.ss : "";
+      time.appendChild(hm);
+      time.appendChild(ss);
 
+      /* TYPE */
+      var tag = document.createElement("div");
+      tag.className = "cue-tag";
+      var led = document.createElement("i");
+      var code = document.createElement("span");
+      code.textContent = KIND_CODE[m.kind] || "MON";
+      tag.appendChild(led);
+      tag.appendChild(code);
+      tag.title = m.kind;
+
+      /* OPERATOR · NOTE */
       var body = document.createElement("div");
-      body.className = "msg-body";
+      body.className = "cue-body";
 
-      var head = document.createElement("div");
-      head.className = "msg-head";
-      var author = document.createElement("span");
-      author.className = "msg-author";
+      var meta = document.createElement("div");
+      meta.className = "cue-meta";
+      var author = document.createElement("b");
+      author.className = "cue-author";
       author.textContent = m.author;
-      var b = document.createElement("span");
-      b.className = "badge";
-      b.dataset.kind = m.kind;
-      b.textContent = m.kind;
-      var t = document.createElement("span");
-      t.className = "msg-time";
-      t.textContent = fmtTime(m.created_at);
-      head.appendChild(author); head.appendChild(b); head.appendChild(t);
+      var kindChip = document.createElement("span");
+      kindChip.className = "cue-kind";
+      kindChip.textContent = m.kind;
+      meta.appendChild(author);
+      meta.appendChild(kindChip);
 
-      if (getNick() && m.author === getNick()) {
+      var text = document.createElement("div");
+      text.className = "cue-text";
+      text.textContent = m.body;
+
+      body.appendChild(meta);
+      body.appendChild(text);
+
+      /* ACTION */
+      var act = document.createElement("div");
+      act.className = "cue-act";
+      if (nick && m.author === nick) {
         var del = document.createElement("button");
-        del.className = "btn danger-ghost";
+        del.className = "cue-del";
         del.type = "button";
         del.textContent = "삭제";
         del.title = "이 기록 삭제";
         del.addEventListener("click", function () { deleteMessage(m); });
-        head.appendChild(del);
+        act.appendChild(del);
       }
 
-      var text = document.createElement("div");
-      text.className = "msg-text";
-      text.textContent = m.body;
-
-      body.appendChild(head);
-      body.appendChild(text);
-      card.appendChild(av);
-      card.appendChild(body);
-      list.appendChild(card);
+      row.appendChild(time);
+      row.appendChild(tag);
+      row.appendChild(body);
+      row.appendChild(act);
+      list.appendChild(row);
     });
+
+    updateStats();
   }
 
   function sortMessages() {
@@ -210,6 +287,7 @@
       if (res.error) { toast("삭제 실패: " + res.error.message, true); return; }
       messages = messages.filter(function (x) { return x.id !== m.id; });
       renderMessages();
+      renderActivity();
       toast("삭제했습니다.");
     });
   }
@@ -275,7 +353,7 @@
       var v = String(input.value || "").trim();
       if (!v) return;
       var d = parseOption(v);
-      if (!d) { bad.push(v); input.style.borderColor = "#e6a8a0"; return; }
+      if (!d) { bad.push(v); input.style.borderColor = "rgba(255,59,59,.6)"; return; }
       input.style.borderColor = "";
       out.push(formatOption(d));
     });
@@ -315,17 +393,24 @@
       e.className = "empty";
       e.innerHTML = "<b>진행 중인 안건이 없습니다.</b>안건과 후보 날짜를 등록하면 참석 여부를 함께 체크할 수 있습니다.";
       list.appendChild(e);
+      updateStats();
       return;
     }
     var nick = getNick();
 
-    agendas.forEach(function (a) {
+    agendas.forEach(function (a, idx) {
       var card = document.createElement("article");
-      card.className = "card agenda";
+      card.className = "agenda";
 
       var top = document.createElement("div");
       top.className = "agenda-top";
+
+      var tag = document.createElement("div");
+      tag.className = "agenda-tag";
+      tag.textContent = "CUE-" + String(idx + 1).padStart(2, "0");
+
       var left = document.createElement("div");
+      left.className = "agenda-main";
       var h = document.createElement("h3");
       h.className = "agenda-title";
       h.textContent = a.title;
@@ -334,20 +419,26 @@
       meta.textContent = a.created_by + " · " + fmtTime(a.created_at);
       left.appendChild(h); left.appendChild(meta);
 
-      var del = document.createElement("button");
-      del.className = "btn danger-ghost";
-      del.type = "button";
-      del.textContent = "안건 삭제";
-      del.addEventListener("click", function () {
-        if (!confirm("안건과 참석 표시를 모두 지울까요?\n\n" + a.title)) return;
-        db.from("office_agendas").delete().eq("id", a.id).then(function (r) {
-          if (r.error) { toast("삭제 실패: " + r.error.message, true); return; }
-          loadAgendas();
+      var tools = document.createElement("div");
+      tools.className = "agenda-tools";
+      if (nick && a.created_by === nick) {
+        var del = document.createElement("button");
+        del.className = "btn danger-ghost";
+        del.type = "button";
+        del.textContent = "안건 삭제";
+        del.addEventListener("click", function () {
+          if (!confirm("안건과 참석 표시를 모두 지울까요?\n\n" + a.title)) return;
+          db.from("office_agendas").delete().eq("id", a.id).then(function (r) {
+            if (r.error) { toast("삭제 실패: " + r.error.message, true); return; }
+            loadAgendas();
+          });
         });
-      });
-      top.appendChild(left);
+        tools.appendChild(del);
+      }
 
-      if (nick && a.created_by === nick) top.appendChild(del);
+      top.appendChild(tag);
+      top.appendChild(left);
+      top.appendChild(tools);
       card.appendChild(top);
 
       if (a.note) {
@@ -374,20 +465,18 @@
         label.textContent = o.label;
 
         var right = document.createElement("div");
-        right.style.display = "flex";
-        right.style.alignItems = "center";
-        right.style.gap = "8px";
+        right.className = "opt-right";
 
         var tally = document.createElement("span");
         tally.className = "opt-tally";
         var yes = votes.filter(function (v) { return v.choice === "참석"; }).length;
         var no = votes.filter(function (v) { return v.choice === "불참"; }).length;
         var mid = votes.filter(function (v) { return v.choice === "보류"; }).length;
-        tally.textContent = "참석 " + yes + " · 불참 " + no + " · 보류 " + mid;
+        tally.textContent = "참석 " + yes + " · 보류 " + mid + " · 불참 " + no;
 
         var actions = document.createElement("div");
         actions.className = "opt-actions";
-        ["참석", "불참", "보류"].forEach(function (choice) {
+        ["참석", "보류", "불참"].forEach(function (choice) {
           var vb = document.createElement("button");
           vb.type = "button";
           vb.className = "vote-btn" + (mine && mine.choice === choice ? " on" : "");
@@ -423,6 +512,8 @@
       card.appendChild(optList);
       list.appendChild(card);
     });
+
+    updateStats();
   }
 
   function vote(optionId, choice, mine) {
@@ -474,53 +565,128 @@
       });
   }
 
-  /* ---------------- presence ---------------- */
-  function renderPresence() {
-    if (!presenceChannel) return;
-    var state = presenceChannel.presenceState();
-    var people = [];
-    Object.keys(state).forEach(function (key) {
-      var metas = state[key] || [];
-      metas.forEach(function (m) {
-        if (m && m.name && people.indexOf(m.name) === -1) people.push(m.name);
-      });
+  /* ---------------- presence / multi-viewer ---------------- */
+  function buildTile(name, idx, isMe) {
+    var code = (isMe ? "PGM" : "PVW") + "-" + (idx + 1);
+    var tile = document.createElement("div");
+    tile.className = "mon-tile " + (isMe ? "pgm" : "pvw");
+
+    var screen = document.createElement("div");
+    screen.className = "screen";
+
+    var ch = document.createElement("span");
+    ch.className = "scr-ch";
+    ch.textContent = "CH " + String(idx + 1).padStart(2, "0");
+
+    var fmt = document.createElement("span");
+    fmt.className = "scr-fmt";
+    fmt.textContent = "1080i";
+
+    var body = document.createElement("div");
+    body.className = "scr-body";
+    var mono = document.createElement("span");
+    mono.className = "scr-mono";
+    mono.textContent = initials(name);
+    var state = document.createElement("span");
+    state.className = "scr-state";
+    state.textContent = isMe ? "ON AIR" : "READY";
+    body.appendChild(mono);
+    body.appendChild(state);
+
+    screen.appendChild(ch);
+    screen.appendChild(fmt);
+    screen.appendChild(body);
+
+    var label = document.createElement("div");
+    label.className = "mon-label";
+    var src = document.createElement("span");
+    src.className = "mon-src";
+    src.textContent = code;
+    var nm = document.createElement("span");
+    nm.className = "mon-name";
+    nm.textContent = name + (isMe ? " · 나" : "");
+    label.appendChild(src);
+    label.appendChild(nm);
+
+    tile.appendChild(screen);
+    tile.appendChild(label);
+    return tile;
+  }
+
+  function buildOffTile(idx) {
+    var tile = document.createElement("div");
+    tile.className = "mon-tile off";
+    var screen = document.createElement("div");
+    screen.className = "screen";
+    var no = document.createElement("span");
+    no.className = "mon-nosig";
+    no.textContent = "NO SIGNAL";
+    screen.appendChild(no);
+    var label = document.createElement("div");
+    label.className = "mon-label";
+    var src = document.createElement("span");
+    src.className = "mon-src";
+    src.textContent = "PVW-" + (idx + 1);
+    var nm = document.createElement("span");
+    nm.className = "mon-name";
+    nm.textContent = "대기";
+    label.appendChild(src);
+    label.appendChild(nm);
+    tile.appendChild(screen);
+    tile.appendChild(label);
+    return tile;
+  }
+
+  function renderTileGrid(grid, people, me, max) {
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    if (!people.length) {
+      var slots = grid.id === "multiviewerGrid" ? 4 : 4;
+      for (var s = 0; s < slots; s++) grid.appendChild(buildOffTile(s));
+      return;
+    }
+
+    people.slice(0, max).forEach(function (name, i) {
+      grid.appendChild(buildTile(name, i, name === me));
     });
+
+    if (people.length > max) {
+      var more = document.createElement("div");
+      more.className = "mon-tile more";
+      var mt = document.createElement("span");
+      mt.className = "mon-more";
+      mt.textContent = "+" + (people.length - max) + " CH";
+      more.appendChild(mt);
+      grid.appendChild(more);
+    }
+  }
+
+  function renderPresence() {
+    var people = [];
+    if (presenceChannel) {
+      var state = presenceChannel.presenceState();
+      Object.keys(state).forEach(function (key) {
+        var metas = state[key] || [];
+        metas.forEach(function (m) {
+          if (m && m.name && people.indexOf(m.name) === -1) people.push(m.name);
+        });
+      });
+    }
     var me = getNick();
     if (me && people.indexOf(me) === -1) people.unshift(me);
 
-    $("onlineCount").textContent = people.length;
+    onlinePeople = people;
+
+    setNum("onlineCount", people.length);
     $("presenceCount").textContent = people.length + "명";
     $("presenceSub").textContent = people.length
       ? "이 페이지를 열어 둔 비서 " + people.length + "명이 접속 중입니다."
       : "이 페이지를 열어 둔 비서들이 실시간으로 표시됩니다.";
 
-    var grid = $("presenceGrid");
-    grid.innerHTML = "";
-    if (!people.length) {
-      var e = document.createElement("div");
-      e.className = "empty";
-      e.style.gridColumn = "1 / -1";
-      e.innerHTML = "<b>접속 중인 비서가 없습니다.</b>이 페이지를 열면 여기에 표시됩니다.";
-      grid.appendChild(e);
-      return;
-    }
-    people.forEach(function (name) {
-      var p = document.createElement("div");
-      p.className = "person";
-      var av = document.createElement("div");
-      av.className = "avatar";
-      av.textContent = initials(name);
-      var txt = document.createElement("div");
-      var n = document.createElement("div");
-      n.className = "person-name";
-      n.textContent = name;
-      var s = document.createElement("div");
-      s.className = "person-sub";
-      s.textContent = name === me ? "나 · 접속 중" : "접속 중";
-      txt.appendChild(n); txt.appendChild(s);
-      p.appendChild(av); p.appendChild(txt);
-      grid.appendChild(p);
-    });
+    renderTileGrid($("multiviewerGrid"), people, me, 6);
+    renderTileGrid($("presenceGrid"), people, me, 24);
+    updateStats();
   }
 
   function renderActivity() {
@@ -571,6 +737,7 @@
       $("setupBanner").hidden = false;
       renderMessages();
       renderAgendas();
+      renderPresence();
       return;
     }
     setLive("", "연결 중");
@@ -618,6 +785,17 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "office_options" }, scheduleAgendaReload)
       .on("postgres_changes", { event: "*", schema: "public", table: "office_votes" }, scheduleAgendaReload)
       .subscribe();
+  }
+
+  /* ---------------- master clock ---------------- */
+  function tickClock() {
+    var p = kstParts(new Date());
+    var clock = $("mcrClock");
+    if (clock) clock.textContent = p.hh + ":" + p.mi + ":" + p.ss;
+    var date = $("clockDate");
+    if (date) date.textContent = p.mo + "." + p.dd + " (" + p.wd + ")";
+    var foot = $("footClock");
+    if (foot) foot.textContent = p.yyyy + "-" + p.mo + "-" + p.dd + " " + p.hh + ":" + p.mi + ":" + p.ss + " KST";
   }
 
   /* ---------------- boot ---------------- */
@@ -669,16 +847,14 @@
       if (ev.key === "Enter") { ev.preventDefault(); saveNick(); }
     });
 
-    function tick() {
-      var d = new Date();
-      $("footClock").textContent = d.toLocaleString("ko-KR", { hour12: false });
-    }
-    tick();
-    setInterval(tick, 30000);
+    tickClock();
+    setInterval(tickClock, 1000);
 
     // first visit: ask for a name
     if (!getNick()) askNick();
 
+    renderPresence();
+    updateStats();
     loadMessages();
     loadAgendas();
     connect();
