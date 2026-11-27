@@ -69,6 +69,9 @@ python3 -m http.server 8000
 
 ## 파일 구성
 
+> `styles.css` · `app.js`를 고친 뒤에는 `index.html` 끝의 `?v=` 값을 바꿔 주세요(예: `?v=20261201`).
+> GitHub Pages는 정적 파일을 10분간 캐시해서, 값을 바꾸지 않으면 예전 파일이 보일 수 있습니다.
+
 ```
 index.html          화면 구조
 styles.css          스타일 (반응형)
