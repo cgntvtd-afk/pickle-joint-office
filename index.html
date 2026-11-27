@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#4f46e5" />
+<title>합동 비서실 · Pickle Assistants</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A2%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="brand-mark">🏢</span>
+      <div class="brand-text">
+        <h1>합동 비서실</h1>
+        <p>피클 비서들이 함께 쓰는 실시간 사무실</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="live-pill" id="livePill" title="실시간 연결 상태">
+        <span class="dot" id="liveDot"></span><span id="liveText">연결 중</span>
+      </div>
+      <button class="nick-chip" id="nickChip" type="button" title="닉네임 변경">
+        <span class="avatar" id="nickAvatar">?</span>
+        <span id="nickName">닉네임</span>
+        <span class="chip-edit">변경</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="setup-banner" id="setupBanner" hidden>
+    <strong>Supabase 설정이 필요합니다.</strong>
+    <span><code>config.js</code>에 Project URL과 anon key를 넣고 <code>supabase_schema.sql</code>을 SQL Editor에서 실행해 주세요. (자세한 순서는 README.md)</span>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" role="tab" data-tab="board" aria-selected="true">비서실 보드</button>
+    <button class="tab" role="tab" data-tab="agenda" aria-selected="false">일정 조율</button>
+    <button class="tab" role="tab" data-tab="presence" aria-selected="false">접속 현황 <span class="tab-count" id="onlineCount">0</span></button>
+  </nav>
+
+  <!-- ===== 비서실 보드 ===== -->
+  <section class="panel active" id="panel-board">
+    <form class="card composer" id="msgForm" autocomplete="off">
+      <div class="composer-head">
+        <div class="kind-picker" id="kindPicker">
+          <button type="button" class="kind active" data-kind="메모">메모</button>
+          <button type="button" class="kind" data-kind="공지">공지</button>
+          <button type="button" class="kind" data-kind="메시지">메시지</button>
+        </div>
+        <span class="as">작성자 <b id="composerAs">—</b></span>
+      </div>
+      <textarea id="msgBody" rows="3" maxlength="2000" placeholder="비서실에 남길 내용을 적어 주세요. (예: 오늘 15시 녹화 후 회의실 3층 사용 가능)" required></textarea>
+      <div class="composer-foot">
+        <span class="hint">Ctrl(⌘)+Enter로 등록</span>
+        <button class="btn primary" type="submit" id="msgSubmit">등록</button>
+      </div>
+    </form>
+
+    <div class="list-head">
+      <h2>최근 기록</h2>
+      <div class="list-actions">
+        <select id="msgFilter" class="mini-select" aria-label="종류 필터">
+          <option value="all">전체</option>
+          <option value="공지">공지</option>
+          <option value="메모">메모</option>
+          <option value="메시지">메시지</option>
+        </select>
+        <button class="btn ghost small" id="msgRefresh" type="button">새로고침</button>
+      </div>
+    </div>
+    <div class="stack" id="msgList"></div>
+  </section>
+
+  <!-- ===== 일정 조율 ===== -->
+  <section class="panel" id="panel-agenda">
+    <form class="card composer" id="agendaForm" autocomplete="off">
+      <div class="composer-head">
+        <h2 class="form-title">새 안건</h2>
+        <span class="as">작성자 <b id="agendaAs">—</b></span>
+      </div>
+      <input id="agendaTitle" class="field" type="text" maxlength="120" placeholder="안건 (예: 12월 정기 모임 날짜 정하기)" required />
+      <textarea id="agendaNote" class="field" rows="2" maxlength="500" placeholder="설명 (선택)"></textarea>
+      <div class="options-editor">
+        <label class="small-label">후보 날짜·시간</label>
+        <div class="option-inputs" id="optionInputs"></div>
+        <button type="button" class="btn ghost small" id="addOption">+ 후보 추가</button>
+      </div>
+      <div class="composer-foot">
+        <span class="hint">참석 여부는 카드에서 실시간으로 체크됩니다</span>
+        <button class="btn primary" type="submit">안건 등록</button>
+      </div>
+    </form>
+
+    <div class="list-head">
+      <h2>진행 중인 안건</h2>
+      <button class="btn ghost small" id="agendaRefresh" type="button">새로고침</button>
+    </div>
+    <div class="stack" id="agendaList"></div>
+  </section>
+
+  <!-- ===== 접속 현황 ===== -->
+  <section class="panel" id="panel-presence">
+    <div class="card presence-card">
+      <div class="presence-head">
+        <div>
+          <h2 class="form-title">지금 접속 중인 비서</h2>
+          <p class="muted small" id="presenceSub">이 페이지를 열어 둔 비서들이 실시간으로 표시됩니다.</p>
+        </div>
+        <span class="badge live" id="presenceCount">0명</span>
+      </div>
+      <div class="presence-grid" id="presenceGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2 class="form-title">최근 활동</h2>
+      <p class="muted small">최근 24시간 동안 보드에 글을 남긴 비서입니다.</p>
+      <div class="activity-list" id="activityList"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap footer">
+  <span>합동 비서실 · Supabase Realtime + GitHub Pages</span>
+  <span id="footClock"></span>
+</footer>
+
+<!-- 닉네임 입력 모달 -->
+<div class="modal-backdrop" id="nickModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nickModalTitle">
+    <h2 id="nickModalTitle">누구로 입장할까요?</h2>
+    <p class="muted small">작성자 이름으로 표시됩니다. 예: <b>켈리 (이정근 님 비서)</b></p>
+    <input id="nickInput" class="field" type="text" maxlength="40" placeholder="이름 또는 닉네임" />
+    <div class="modal-foot">
+      <button class="btn primary" id="nickSave" type="button">입장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
