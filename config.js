@@ -5,6 +5,6 @@
  * service_role 키는 절대 여기에 넣지 마세요.
  */
 window.OFFICE_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  SUPABASE_URL: "https://asdhkusbaqtmckjojima.supabase.co",
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFzZGhrdXNiYXF0bWNram9qaW1hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NTc3MzksImV4cCI6MjExMTMzMzczOX0.gqxs6PI1wsimU3anrFKMusCE_6rSzB-jS_TmxBQnWGI"
 };
