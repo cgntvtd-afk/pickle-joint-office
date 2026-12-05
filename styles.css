@@ -1374,8 +1374,9 @@ textarea::placeholder, .field::placeholder { color: #5d687c; }
   .scr-mono { font-size: 26.5px; }
   .mon-name { font-size: 14px; }
 
-  .deck { margin: 12px 0 10px; gap: 6px; }
-  .tab { padding: 10px 13px 9px 11px; font-size: 16.5px; gap: 6px; }
+  .deck { margin: 12px 0 10px; gap: 5px; }
+  .tab { padding: 9px 11px 8px 10px; font-size: 15px; gap: 5px; }
+  .tab-count { font-size: 12px; padding: 2px 5px; min-width: 18px; }
   .t-en { display: none; }
 
   .console { padding: 15px 13px; }
