@@ -1416,9 +1416,8 @@ textarea::placeholder, .field::placeholder { color: #5d687c; }
 }
 
 @media (max-width: 380px) {
-  .lamp.pgm { display: none; }
-  .brand-text h1 { font-size: 14.5px; }
-  .b-en { letter-spacing: .06em; }
+  .brand-text h1 { font-size: 13px; }
+  .b-en { letter-spacing: .04em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
