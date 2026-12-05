@@ -34,7 +34,7 @@
   --mon-dim: rgba(56, 189, 248, .4);
 
   --radius: 10px;
-  --maxw: 1120px;
+  --maxw: 1240px;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard",
     "Malgun Gothic", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
@@ -133,7 +133,7 @@ body > *, main { position: relative; z-index: 1; }
   align-items: center;
   gap: 11px;
   min-width: 0;
-  flex: 1 1 260px;
+  flex: 0 0 auto;
 }
 
 .brand-mark {
@@ -155,7 +155,7 @@ body > *, main { position: relative; z-index: 1; }
   display: flex;
   align-items: baseline;
   gap: 7px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   font-family: var(--mono);
   font-size: 20px;
   font-weight: 700;
@@ -1332,6 +1332,15 @@ textarea::placeholder, .field::placeholder { color: #5d687c; }
   .cue-del { opacity: .6; }
 }
 
+/* 중간 폭: 마스터 바를 두 줄(브랜드+오퍼레이터 / 램프+시계)로 정리 */
+@media (max-width: 1100px) {
+  .scr-brand { flex: 1 1 auto; }
+  .brand-text h1 { font-size: 18px; letter-spacing: .06em; }
+  .scr-status { order: 3; flex: 1 1 100%; justify-content: flex-start; gap: 14px; margin-left: 0; }
+  .scr-clock { margin-left: auto; }
+  .nick-chip { margin-left: auto; }
+}
+
 @media (max-width: 860px) {
   .scr-status { gap: 12px; }
   .sevenseg { font-size: 28px; }
@@ -1339,25 +1348,26 @@ textarea::placeholder, .field::placeholder { color: #5d687c; }
 
 @media (max-width: 720px) {
   .wrap { padding: 0 14px; }
-  .scr-inner { gap: 10px 12px; min-height: 0; padding-top: 12px; padding-bottom: 12px; }
-  .scr-brand { flex: 1 1 150px; gap: 9px; }
-  .brand-mark { width: 32px; height: 32px; flex-basis: 32px; border-radius: 7px; }
-  .brand-text h1 { font-size: 15.5px; letter-spacing: .05em; gap: 6px; }
-  .brand-text p { font-size: 14.5px; }
-  .nick-chip { max-width: 190px; padding: 5px 8px 5px 5px; }
-  .nick-chip .avatar { width: 28px; height: 28px; flex-basis: 28px; font-size: 14px; }
-  #nickName { max-width: 118px; font-size: 16px; }
+  .scr-inner { gap: 8px 10px; min-height: 0; padding-top: 10px; padding-bottom: 10px; }
+  .scr-brand { flex: 0 0 auto; gap: 0; }
+  .brand-mark { display: none; }
+  .brand-text h1 { font-size: 14px; letter-spacing: .04em; gap: 6px; flex-wrap: nowrap; }
+  .brand-text p { font-size: 13px; letter-spacing: 0; }
+  .nick-chip { flex: 0 1 auto; max-width: 122px; padding: 6px 8px; }
+  .nick-chip .avatar, .nick-label { display: none; }
+  #nickName { width: 100px; max-width: 100px; font-size: 15px; }
   .chip-edit { display: none; }
-  .scr-status { order: 3; flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; margin-left: 0; }
+  .scr-status { order: 3; flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; margin-left: 0; gap: 8px; }
   .scr-lamps { gap: 6px; }
-  .lamp, .live-pill { font-size: 12px; padding: 7px 9px; letter-spacing: .08em; }
-  .sevenseg { font-size: 24px; padding: 7px 10px 6px; }
-  .clock-meta { font-size: 11.5px; }
+  .lamp.pgm { display: none; }
+  .lamp, .live-pill { font-size: 11.5px; padding: 6px 8px; letter-spacing: .05em; }
+  .sevenseg { font-size: 22px; padding: 6px 9px 5px; }
+  .clock-meta { font-size: 11px; }
 
   .wall-band { margin-top: 12px; padding: 13px 0 15px; }
   .wall-top { gap: 8px; margin-bottom: 10px; }
-  .gauges { gap: 5px; width: 100%; }
-  .gauge { flex: 1 1 0; justify-content: space-between; padding: 7px 9px 6px; min-width: 0; }
+  .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .gauge { flex: none; justify-content: space-between; padding: 7px 10px 6px; min-width: 0; }
   .g-lbl { font-size: 11px; letter-spacing: .04em; }
   .gauge b { font-size: 17.5px; }
   .multiviewer { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
@@ -1371,21 +1381,21 @@ textarea::placeholder, .field::placeholder { color: #5d687c; }
   .console { padding: 15px 13px; }
   .composer { padding: 14px 13px; }
   .composer-head { margin-bottom: 10px; }
-  .kind-picker { padding: 5px; gap: 5px; }
-  .kind { padding: 8px 10px 9px; font-size: 16.5px; }
+  .kind-picker { padding: 4px; gap: 4px; }
+  .kind { padding: 9px 10px 10px; font-size: 15.5px; }
   .kind small { font-size: 10px; }
   .hint { display: none; }
   .composer-foot { justify-content: flex-end; }
 
   .cue-head { display: none; }
-  .cue-row { grid-template-columns: 58px 16px minmax(0, 1fr) 42px; gap: 7px; padding: 11px 8px 11px 12px; }
+  .cue-row { grid-template-columns: 52px 10px minmax(0, 1fr) 34px; gap: 7px; padding: 11px 6px 11px 12px; }
   .cue-time { font-size: 15.5px; }
   .cue-time .t-ss { display: none; }
   .cue-tag span { display: none; }
   .cue-tag { padding-top: 5px; justify-content: center; }
   .cue-author { font-size: 16.5px; }
   .cue-text { font-size: 17.5px; }
-  .cue-del { padding: 4px 4px; font-size: 14px; }
+  .cue-del { padding: 4px 3px; font-size: 13px; }
 
   .rack-head { padding: 10px 12px; }
   .agenda-list { padding: 10px; gap: 10px; }
